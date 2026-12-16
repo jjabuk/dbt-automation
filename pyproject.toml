@@ -1,0 +1,58 @@
+[project]
+name = "dbt-automation"
+version = "0.1.0"
+description = "A dbt v2 project on DuckDB checked the way a team's pipeline would check it: dbt lint, dbt check with dbt_project_evaluator, unit tests and contracts; a slim build of the changed models deferred to production; and an incremental model replayed day by day against a full rebuild"
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    # The daily files of the shop; its version is the tag in [tool.uv.sources].
+    "clickstream-gen",
+    # dbt v2: one binary with the DuckDB adapter built in. Free to use, under a proprietary
+    # licence; dbt-oss, the Apache-2.0 build, has no `dbt lint`.
+    "dbt==2.0.20",
+    # Reads the warehouses dbt writes. dbt v2 runs a DuckDB of its own: the system libduckdb
+    # when there is one (Homebrew's 2.0.0 on macOS), otherwise its bundled 1.5.4. DuckDB 2.0
+    # reads files of both; 1.5 cannot read a file 2.0 has written, so Python opens them read-only.
+    "duckdb==2.0.0",
+    # Results on the client: from Arrow, as DuckDB hands them over.
+    "polars==2.2.0",
+    "pyarrow==26.0.1",
+]
+
+[project.scripts]
+dbt-automation = "dbt_automation.__main__:main"
+
+[build-system]
+requires = ["uv_build>=0.13,<0.14"]
+build-backend = "uv_build"
+
+[tool.uv.sources]
+clickstream-gen = { git = "https://github.com/jjabuk/clickstream-gen", tag = "v0.1.0" }
+
+[dependency-groups]
+dev = [
+    "pytest==9.2.0",
+    "ruff==0.17.5",
+]
+notebooks = [
+    "marimo==0.26.1",
+]
+
+[tool.uv]
+default-groups = ["dev", "notebooks"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+# The dbt packages ship Python scripts of their own; outside a git checkout ruff would see them.
+extend-exclude = ["dbt/dbt_packages"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]
+
+[tool.ruff.lint.per-file-ignores]
+# marimo shows the last expression of a cell.
+"notebooks/*" = ["B018"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

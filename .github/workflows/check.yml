@@ -1,0 +1,56 @@
+# Runs on demand only: Actions > check > Run workflow (or `gh workflow run check.yml`). Each
+# step is a make target, so a run can be repeated locally. `make libduckdb` installs DuckDB
+# 2.0.0 as a system library, so dbt v2 runs the DuckDB that Python runs instead of the 1.5.4
+# it bundles; `make check` fails if they differ.
+#
+#   check   no data: the DuckDB versions, ruff, dbt lint, dbt check with dbt_project_evaluator,
+#           pytest
+#   replay  two weeks of files: a build with its tests, unit tests and checks, and the
+#           incremental model replayed day by day against a full build
+name: check
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  UV_VERSION: "0.13.13"
+  DBT_SEND_ANONYMOUS_USAGE_STATS: "false"
+
+jobs:
+  check:
+    name: Lint, dbt check, tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          version: ${{ env.UV_VERSION }}
+          enable-cache: true
+      - run: uv sync --frozen
+      - run: make libduckdb
+      - run: make check
+
+  replay:
+    name: Build and replay
+    needs: check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          version: ${{ env.UV_VERSION }}
+          enable-cache: true
+      - run: uv sync --frozen
+      - run: make libduckdb
+      - run: make data
+      - run: make build
+      - run: make replay

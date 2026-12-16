@@ -1,0 +1,27 @@
+# One DuckDB file per warehouse. AUTOMATION_WAREHOUSE picks it, so several can be built side by
+# side: the production state, a pull request's slim build, the two halves of a replay.
+automation:
+  target: dev
+  outputs:
+    dev:
+      type: duckdb
+      path: "{{ env_var('AUTOMATION_WAREHOUSE', 'data/warehouse.duckdb') }}"
+      threads: 4
+      settings:
+        TimeZone: UTC
+    # A slim build: it writes only the models it selects to its own file, and reads every other
+    # ref from the production warehouse, attached read-only under that file's database name.
+    slim:
+      type: duckdb
+      path: "{{ env_var('AUTOMATION_WAREHOUSE', 'data/slim/pr.duckdb') }}"
+      threads: 4
+      settings:
+        TimeZone: UTC
+      attach:
+        - path: "{{ env_var('AUTOMATION_PROD_WAREHOUSE', 'data/prod/warehouse.duckdb') }}"
+          read_only: true
+    # dbt lint and dbt check render the Jinja and read the graph: no data, no file.
+    lint:
+      type: duckdb
+      path: ":memory:"
+      threads: 4

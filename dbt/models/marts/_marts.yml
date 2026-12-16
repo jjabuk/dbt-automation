@@ -1,0 +1,49 @@
+version: 2
+
+# Both marts have an enforced contract: dbt checks the columns and their types before it builds
+# the table, and a change that breaks them fails the build.
+
+models:
+  - name: fct_page_views
+    description: One row per page view of a human. Incremental, by arrival day.
+    config:
+      contract: {enforced: true}
+    columns:
+      - {name: event_id, data_type: varchar, data_tests: [unique, not_null]}
+      - {name: occurred_at, data_type: timestamp, data_tests: [not_null]}
+      - {name: arrived_on, data_type: date, data_tests: [not_null]}
+      - {name: cookie_id, data_type: varchar, data_tests: [not_null]}
+      - {name: user_id, data_type: bigint}
+      - name: page_type
+        data_type: varchar
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [home, category, product, cart, checkout]
+      - {name: product_id, data_type: bigint}
+
+  - name: fct_traffic_daily
+    description: One row per day the page views happened on, in UTC.
+    config:
+      contract: {enforced: true}
+    columns:
+      - {name: traffic_date, data_type: date, data_tests: [unique, not_null]}
+      - {name: page_views, data_type: bigint}
+      - {name: visitors, data_type: bigint}
+      - {name: product_views, data_type: bigint}
+
+unit_tests:
+  - name: a_visitor_counts_once_a_day
+    description: Visitors are distinct cookies of the day; product views are a subset of views.
+    model: fct_traffic_daily
+    given:
+      - input: ref('fct_page_views')
+        rows:
+          - {cookie_id: c1, occurred_at: "2026-02-01 09:00:00", page_type: home}
+          - {cookie_id: c1, occurred_at: "2026-02-01 09:01:00", page_type: product}
+          - {cookie_id: c2, occurred_at: "2026-02-01 23:59:59", page_type: product}
+          - {cookie_id: c1, occurred_at: "2026-02-02 00:00:00", page_type: home}
+    expect:
+      rows:
+        - {traffic_date: 2026-02-01, page_views: 3, visitors: 2, product_views: 2}
+        - {traffic_date: 2026-02-02, page_views: 1, visitors: 1, product_views: 0}

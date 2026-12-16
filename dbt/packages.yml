@@ -1,0 +1,4 @@
+# dbt_project_evaluator 2.x is a set of `dbt check` rules on the project's graph: no warehouse.
+packages:
+  - package: dbt-labs/dbt_project_evaluator
+    version: 2.0.2

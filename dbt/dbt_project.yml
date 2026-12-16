@@ -1,0 +1,39 @@
+# The shop's page views and daily traffic, built by dbt v2 on DuckDB. Run dbt from the
+# repository's root (`make build`): the paths to the files in data/ are relative to it.
+name: automation
+version: "0.1.0"
+profile: automation
+
+model-paths: ["models"]
+test-paths: ["tests"]
+target-path: target
+clean-targets: ["target", "logs"]
+
+flags:
+  send_anonymous_usage_stats: false
+  # dbt_project_evaluator ships skills for AI agents; this project installs none.
+  warn_error_options:
+    silence: [AiProviderUnset]
+
+vars:
+  # The last arrival day the warehouse has seen: staging reads the files of the days up to it.
+  # The replay (`make replay`) moves it forward one day at a time.
+  as_of: "2026-02-07"
+
+models:
+  automation:
+    staging:
+      +materialized: view
+    marts:
+      +materialized: table
+
+# dbt_project_evaluator's rules run as `dbt check`, and as part of every `dbt build`. They only
+# warn by default; here a broken rule fails, as a failing test does.
+checks:
+  dbt_project_evaluator:
+    +severity: error
+    testing:
+      # The files are of days in the past of the wall clock, so a freshness threshold would
+      # always be exceeded. Freshness against a simulated clock is a scheduler's concern.
+      fct_sources_without_freshness:
+        +enabled: false

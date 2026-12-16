@@ -1,0 +1,65 @@
+version: 2
+
+models:
+  - name: stg_clickstream__events
+    description: One row per event that arrived by `as_of`, its first delivery, flagged as a bot or not.
+    columns:
+      - name: event_id
+        data_tests: [unique, not_null]
+
+unit_tests:
+  # event_id and cookie_id are UUIDs in the files, so the fixtures' ids are UUIDs too. Each row
+  # needs its arrival day dt, and the test its own `as_of`: staging keeps only the days up to it,
+  # and a replay builds as of every day, the first one included.
+  - name: bots_have_no_cookie_or_say_so
+    description: A missing cookie or a crawler's user agent makes an event a bot's.
+    model: stg_clickstream__events
+    overrides:
+      vars: {as_of: "2026-02-07"}
+    given:
+      - input: source('clickstream', 'events')
+        rows:
+          - event_id: 00000000-0000-0000-0000-00000000000a
+            cookie_id: 00000000-0000-0000-0000-0000000000c1
+            user_agent: Mozilla/5.0 Safari/605
+            dt: 2026-02-01
+          - event_id: 00000000-0000-0000-0000-00000000000b
+            cookie_id: null
+            user_agent: Mozilla/5.0 Safari/605
+            dt: 2026-02-01
+          - event_id: 00000000-0000-0000-0000-00000000000c
+            cookie_id: 00000000-0000-0000-0000-0000000000c2
+            user_agent: Googlebot/2.1
+            dt: 2026-02-01
+          - event_id: 00000000-0000-0000-0000-00000000000d
+            cookie_id: 00000000-0000-0000-0000-0000000000c3
+            user_agent: python-requests/2.32
+            dt: 2026-02-01
+    expect:
+      rows:
+        - {event_id: 00000000-0000-0000-0000-00000000000a, is_bot: false}
+        - {event_id: 00000000-0000-0000-0000-00000000000b, is_bot: true}
+        - {event_id: 00000000-0000-0000-0000-00000000000c, is_bot: true}
+        - {event_id: 00000000-0000-0000-0000-00000000000d, is_bot: true}
+
+  - name: an_event_delivered_twice_counts_once
+    description: The first delivery wins, and a client clock ahead of the server is repaired.
+    model: stg_clickstream__events
+    overrides:
+      vars: {as_of: "2026-02-07"}
+    given:
+      - input: source('clickstream', 'events')
+        rows:
+          - event_id: 00000000-0000-0000-0000-00000000000a
+            event_ts: "2026-02-01 10:00:09+00"
+            server_ts: "2026-02-01 10:00:05+00"
+            dt: 2026-02-01
+          - event_id: 00000000-0000-0000-0000-00000000000a
+            event_ts: "2026-02-01 10:00:09+00"
+            server_ts: "2026-02-02 08:00:00+00"
+            dt: 2026-02-02
+    expect:
+      rows:
+        - event_id: 00000000-0000-0000-0000-00000000000a
+          occurred_at: "2026-02-01 10:00:05"
+          arrived_on: 2026-02-01
