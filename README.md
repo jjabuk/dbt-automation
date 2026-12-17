@@ -13,6 +13,11 @@ table of daily traffic. Around it are the checks that run before anything is mer
 The files come from [clickstream-gen](https://github.com/jjabuk/clickstream-gen). The
 pipeline's design comes from an older project of the same shop.
 
+Read the notebooks without running anything, run and exported to HTML by `make export`:
+[checks before the data](https://jjabuk.github.io/dbt-automation/01_checks_before_the_data.html),
+[a slim build, deferred to production](https://jjabuk.github.io/dbt-automation/02_slim_build_and_defer.html),
+[an incremental model, replayed day by day](https://jjabuk.github.io/dbt-automation/03_incremental_replay.html).
+
 ```bash
 make setup         # dbt v2, DuckDB, marimo and polars into .venv
 make libduckdb     # Linux only: DuckDB 2.0.0 for dbt (macOS: brew install duckdb)
@@ -144,6 +149,7 @@ dbt/                  the dbt project: models/staging/clickstream (the source an
 src/dbt_automation/   warehouse (dbt in this process, results as polars), pipeline
                       (production state, slim build, mode, replay, compare), CLI
 notebooks/            marimo notebooks, plain .py files; solutions/ answers the exercises
+docs/                 the notebooks run and exported to HTML (make export), served by GitHub Pages
 tests/                the comparison, the mode and the log reader, on hand-made files
 scripts/              install_libduckdb.sh (make libduckdb)
 .github/workflows/    make libduckdb check, then make data build replay
